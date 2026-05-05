@@ -1,73 +1,73 @@
 # Pandapé Webhook Receiver
 
-Receiver de webhooks do Pandapé hospedado no Render — URL pública permanente, sem ngrok, sem precisar de máquina local ligada.
+Webhook receiver for Pandapé integrations, hosted on Render with a permanent public URL — no ngrok, no local machine required.
 
 ---
 
-## Arquitetura
+## Architecture
 
 ```
-Pandapé  →  Render (URL pública permanente)  →  logs no dashboard do Render
+Pandapé  →  Render (permanent public URL)  →  logs on Render dashboard
 ```
 
-O projeto roda na nuvem via [Render](https://render.com). O ngrok foi removido completamente.
+The project runs on the cloud via [Render](https://render.com). ngrok has been completely removed.
 
 ---
 
-## Estrutura do projeto
+## Project structure
 
 ```
 Webhook_Tester/
-├── webhook_receiver.py   # aplicação principal (Flask)
-├── requirements.txt      # dependências Python (flask + gunicorn)
-├── render.yaml           # configuração de deploy no Render
-├── start.sh              # script para rodar localmente (desenvolvimento)
-├── DOCUMENTATION.md      # este arquivo
-└── .bearer_token         # token local gerado automaticamente (não commitar)
+├── webhook_receiver.py   # main application (Flask)
+├── requirements.txt      # Python dependencies (flask + gunicorn)
+├── render.yaml           # Render deployment configuration
+├── start.sh              # script to run locally (development only)
+├── DOCUMENTATION.md      # this file
+└── .bearer_token         # auto-generated local token (do not commit)
 ```
 
 ---
 
-## URL e Token
+## URL and Token
 
-### URL pública (Render)
+### Public URL (Render)
 
 ```
 https://webhook-tester-thut.onrender.com/webhook
 ```
 
-Essa URL é permanente — não muda quando o serviço reinicia.
+This URL is permanent — it does not change when the service restarts.
 
 ### Bearer Token
 
-O token é definido na variável de ambiente `WEBHOOK_BEARER_TOKEN` no Render.
+The token is defined in the `WEBHOOK_BEARER_TOKEN` environment variable on Render.
 
-**Para consultar ou alterar o token:**
+**To view or change the token:**
 
-Render dashboard → seu serviço → **Environment** → `WEBHOOK_BEARER_TOKEN`
+Render dashboard → your service → **Environment** → `WEBHOOK_BEARER_TOKEN`
 
-O Pandapé deve enviar o token assim:
+Pandapé must send the token in every request as:
 
 ```
-Authorization: Bearer SEU_TOKEN_AQUI
+Authorization: Bearer YOUR_TOKEN_HERE
 ```
 
 ---
 
-## Cadastrando no Pandapé
+## Setting up in Pandapé
 
-| Campo no Pandapé | Valor |
+| Field in Pandapé | Value |
 |---|---|
-| URL do Webhook | `https://webhook-tester-thut.onrender.com/webhook` |
-| Bearer Token | valor de `WEBHOOK_BEARER_TOKEN` no Render |
+| Webhook URL | `https://webhook-tester-thut.onrender.com/webhook` |
+| Bearer Token | value of `WEBHOOK_BEARER_TOKEN` on Render |
 
 ---
 
-## Vendo os webhooks recebidos
+## Viewing received webhooks
 
-Render dashboard → seu serviço → aba **Logs**
+Render dashboard → your service → **Logs** tab
 
-Cada requisição recebida aparece assim:
+Each received request is printed like this:
 
 ```
 ============================================================
@@ -80,14 +80,14 @@ Cada requisição recebida aparece assim:
     "event": "employee.created",
     "data": {
       "id": 123,
-      "name": "João Silva",
-      "email": "joao@empresa.com"
+      "name": "John Smith",
+      "email": "john@company.com"
     }
   }
 ============================================================
 ```
 
-Se o token estiver errado ou ausente:
+If the token is wrong or missing:
 
 ```
 [2026-05-05 10:30:00] UNAUTHORIZED - invalid or missing Bearer token
@@ -95,16 +95,16 @@ Se o token estiver errado ou ausente:
 
 ---
 
-## Testando manualmente com curl
+## Testing manually with curl
 
 ```bash
 curl -X POST https://webhook-tester-thut.onrender.com/webhook \
-  -H "Authorization: Bearer SEU_TOKEN_AQUI" \
+  -H "Authorization: Bearer YOUR_TOKEN_HERE" \
   -H "Content-Type: application/json" \
   -d '{"event": "test", "name": "Gabriel"}'
 ```
 
-Resposta esperada:
+Expected response:
 
 ```json
 {"status": "received"}
@@ -112,13 +112,13 @@ Resposta esperada:
 
 ---
 
-## UptimeRobot (evitar sleep no plano gratuito)
+## UptimeRobot (prevent sleep on free tier)
 
-O Render no plano gratuito coloca o serviço para dormir após 15 minutos sem requisições. O UptimeRobot pinga o endpoint `/health` a cada 5 minutos para manter o serviço ativo.
+Render's free tier puts the service to sleep after 15 minutes of inactivity. UptimeRobot pings the `/health` endpoint every 5 minutes to keep the service alive.
 
-**Configuração:**
+**Configuration:**
 
-| Campo | Valor |
+| Field | Value |
 |---|---|
 | Monitor Type | `HTTP(s)` |
 | URL | `https://webhook-tester-thut.onrender.com/health` |
@@ -126,45 +126,45 @@ O Render no plano gratuito coloca o serviço para dormir após 15 minutos sem re
 
 ---
 
-## Rodando localmente (desenvolvimento)
+## Running locally (development)
 
 ```bash
-WEBHOOK_BEARER_TOKEN=seu-token ./start.sh
+WEBHOOK_BEARER_TOKEN=your-token ./start.sh
 ```
 
-O servidor sobe em `http://localhost:5000`. Para testar localmente:
+The server starts at `http://localhost:5000`. To test locally:
 
 ```bash
 curl -X POST http://localhost:5000/webhook \
-  -H "Authorization: Bearer seu-token" \
+  -H "Authorization: Bearer your-token" \
   -H "Content-Type: application/json" \
   -d '{"event": "test", "name": "Gabriel"}'
 ```
 
 ---
 
-## Deploy / atualizações
+## Deploying updates
 
-Qualquer push para a branch `main` no GitHub dispara um novo deploy automático no Render.
+Any push to the `main` branch on GitHub triggers an automatic redeploy on Render.
 
 ```bash
 git add .
-git commit -m "sua mensagem"
+git commit -m "your message"
 git push origin main
 ```
 
 ---
 
-## Perguntas frequentes
+## FAQ
 
-**A URL muda quando o serviço reinicia?**
-Não. A URL do Render é permanente. Diferente do ngrok, não precisa atualizar o Pandapé a cada reinício.
+**Does the URL change when the service restarts?**
+No. The Render URL is permanent. Unlike ngrok, there is no need to update Pandapé after every restart.
 
-**O token muda quando o serviço reinicia?**
-Não, desde que `WEBHOOK_BEARER_TOKEN` esteja definido no Render. O valor fica salvo nas variáveis de ambiente do serviço.
+**Does the token change when the service restarts?**
+No, as long as `WEBHOOK_BEARER_TOKEN` is set on Render. The value is stored in the service environment variables and persists across restarts.
 
-**O que acontece se o serviço estiver dormindo?**
-A primeira requisição acorda o serviço (leva ~30 segundos). Com o UptimeRobot configurado isso não acontece durante o horário de uso.
+**What happens if the service is sleeping?**
+The first request wakes it up (takes ~30 seconds). With UptimeRobot configured this will not happen during normal usage hours.
 
-**Posso trocar o token?**
-Sim. Render dashboard → Environment → edite `WEBHOOK_BEARER_TOKEN` → salve. O serviço reinicia automaticamente com o novo token. Atualize também no Pandapé.
+**How do I change the token?**
+Render dashboard → Environment → edit `WEBHOOK_BEARER_TOKEN` → save. The service restarts automatically with the new token. Remember to update it in Pandapé as well.
