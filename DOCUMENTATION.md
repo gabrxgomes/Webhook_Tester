@@ -1,132 +1,77 @@
 # Pandapé Webhook Receiver
 
-Receiver local de webhooks para integração com o Pandapé, exposto via ngrok sem necessidade de deploy.
+Receiver de webhooks do Pandapé hospedado no Render — URL pública permanente, sem ngrok, sem precisar de máquina local ligada.
 
 ---
 
-## Pré-requisitos
+## Arquitetura
 
-| Ferramenta | Como verificar |
-|---|---|
-| Python 3.x | `python --version` no terminal |
-| Flask | já instalado (`pip install flask` foi executado uma vez) |
-| ngrok | já instalado via npm |
-| VS Code | extensão **Python** (ms-python.python) instalada |
+```
+Pandapé  →  Render (URL pública permanente)  →  logs no dashboard do Render
+```
+
+O projeto roda na nuvem via [Render](https://render.com). O ngrok foi removido completamente.
 
 ---
 
 ## Estrutura do projeto
 
 ```
-webhook_tester/
-├── webhook_receiver.py   # aplicação principal
-├── .bearer_token         # token gerado automaticamente (não commitar)
-├── requirements.txt      # dependências Python
+Webhook_Tester/
+├── webhook_receiver.py   # aplicação principal (Flask)
+├── requirements.txt      # dependências Python (flask + gunicorn)
+├── render.yaml           # configuração de deploy no Render
+├── start.sh              # script para rodar localmente (desenvolvimento)
 ├── DOCUMENTATION.md      # este arquivo
-└── .vscode/
-    └── launch.json       # configuração do botão Play do VS Code
+└── .bearer_token         # token local gerado automaticamente (não commitar)
 ```
 
 ---
 
-## Bearer Token
+## URL e Token
 
-### Como funciona
-
-O Bearer Token é a "senha" que o Pandapé precisa enviar em cada requisição para provar que é ele quem está mandando. Você cadastra esse token no frontend do Pandapé e o receiver verifica em toda requisição recebida.
-
-### Geração automática
-
-**Você não precisa criar o token manualmente.**
-
-Na primeira vez que pressionar o Play no VS Code, o script:
-
-1. Verifica se existe o arquivo `.bearer_token` na pasta do projeto
-2. Se não existir, gera um token seguro automaticamente com 32 bytes aleatórios
-3. Salva o token no arquivo `.bearer_token`
-4. Usa esse mesmo token em todas as execuções seguintes
-
-O token aparece no terminal assim que o servidor inicia:
+### URL pública (Render)
 
 ```
-============================================================
-  Pandape Webhook Receiver
-  Port        : 5000
-  Endpoint    : POST /webhook
-  Bearer token: xK9mP2vQrT8nL4jW...   <-- copie este valor
-  Token source: C:\...\webhook_tester\.bearer_token
-============================================================
+https://webhook-tester-thut.onrender.com/webhook
 ```
 
-### Onde encontrar o token depois
+Essa URL é permanente — não muda quando o serviço reinicia.
 
-- **No terminal do VS Code** — exibido toda vez que o Play é pressionado
-- **No arquivo `.bearer_token`** — abra com qualquer editor de texto
+### Bearer Token
 
-### Trocar o token (opcional)
+O token é definido na variável de ambiente `WEBHOOK_BEARER_TOKEN` no Render.
 
-Para usar um token customizado, basta deletar o arquivo `.bearer_token` e criar um novo:
+**Para consultar ou alterar o token:**
 
-1. Delete `.bearer_token`
-2. Pressione Play — um novo token será gerado
+Render dashboard → seu serviço → **Environment** → `WEBHOOK_BEARER_TOKEN`
 
-Ou defina manualmente: abra `.bearer_token`, apague o conteúdo e escreva o token desejado.
+O Pandapé deve enviar o token assim:
+
+```
+Authorization: Bearer SEU_TOKEN_AQUI
+```
 
 ---
 
-## Rodando a aplicação
-
-### Passo 1 — Abrir o projeto no VS Code
-
-`File → Open Folder → C:\Users\Gabriel\Desktop\webhook_tester`
-
-### Passo 2 — Pressionar Play (F5)
-
-No canto superior esquerdo do VS Code, selecione a configuração **"Pandape Webhook Receiver"** e pressione o botão Play (ou `F5`).
-
-O terminal integrado vai mostrar:
-
-```
-============================================================
-  Pandape Webhook Receiver
-  Port        : 5000
-  Endpoint    : POST /webhook
-  Bearer token: xK9mP2vQrT8nL4jW...
-  Token source: C:\..\.bearer_token
-============================================================
-
- * Running on http://0.0.0.0:5000
-
-============================================================
-  ngrok tunnel ready!
-
-  Paste these in Pandape:
-  URL  : https://xxxx.ngrok-free.app/webhook
-  TOKEN: xK9mP2vQrT8nL4jW...
-============================================================
-```
-
-### Passo 3 — Cadastrar no Pandapé
-
-Acesse o frontend do Pandapé e localize a configuração de webhook. Preencha:
+## Cadastrando no Pandapé
 
 | Campo no Pandapé | Valor |
 |---|---|
-| URL do Webhook | `https://xxxx.ngrok-free.app/webhook` |
-| Bearer Token | o token exibido no terminal |
-
-> **Atenção:** a URL do ngrok muda toda vez que o servidor é reiniciado (plano gratuito).
-> Sempre copie a URL nova do terminal após pressionar Play e atualize no Pandapé.
+| URL do Webhook | `https://webhook-tester-thut.onrender.com/webhook` |
+| Bearer Token | valor de `WEBHOOK_BEARER_TOKEN` no Render |
 
 ---
 
-## O que aparece no terminal ao receber um webhook
+## Vendo os webhooks recebidos
 
-Cada requisição recebida do Pandapé imprime no terminal do VS Code:
+Render dashboard → seu serviço → aba **Logs**
+
+Cada requisição recebida aparece assim:
 
 ```
 ============================================================
-[2026-04-19 10:30:00] WEBHOOK RECEIVED
+[2026-05-05 10:30:00] WEBHOOK RECEIVED
   Method      : POST
   Content-Type: application/json
 
@@ -142,47 +87,84 @@ Cada requisição recebida do Pandapé imprime no terminal do VS Code:
 ============================================================
 ```
 
-Se o token enviado estiver errado ou ausente:
+Se o token estiver errado ou ausente:
 
 ```
-[2026-04-19 10:30:00] UNAUTHORIZED - invalid or missing Bearer token
+[2026-05-05 10:30:00] UNAUTHORIZED - invalid or missing Bearer token
 ```
 
 ---
 
-## Testando manualmente (opcional)
+## Testando manualmente com curl
 
-Para simular uma requisição do Pandapé sem precisar do Pandapé, abra um segundo terminal e rode:
+```bash
+curl -X POST https://webhook-tester-thut.onrender.com/webhook \
+  -H "Authorization: Bearer SEU_TOKEN_AQUI" \
+  -H "Content-Type: application/json" \
+  -d '{"event": "test", "name": "Gabriel"}'
+```
+
+Resposta esperada:
+
+```json
+{"status": "received"}
+```
+
+---
+
+## UptimeRobot (evitar sleep no plano gratuito)
+
+O Render no plano gratuito coloca o serviço para dormir após 15 minutos sem requisições. O UptimeRobot pinga o endpoint `/health` a cada 5 minutos para manter o serviço ativo.
+
+**Configuração:**
+
+| Campo | Valor |
+|---|---|
+| Monitor Type | `HTTP(s)` |
+| URL | `https://webhook-tester-thut.onrender.com/health` |
+| Interval | `5 minutes` |
+
+---
+
+## Rodando localmente (desenvolvimento)
+
+```bash
+WEBHOOK_BEARER_TOKEN=seu-token ./start.sh
+```
+
+O servidor sobe em `http://localhost:5000`. Para testar localmente:
 
 ```bash
 curl -X POST http://localhost:5000/webhook \
-  -H "Authorization: Bearer SEU_TOKEN_AQUI" \
+  -H "Authorization: Bearer seu-token" \
   -H "Content-Type: application/json" \
-  -d "{\"event\": \"test\", \"data\": {\"id\": 1}}"
+  -d '{"event": "test", "name": "Gabriel"}'
 ```
-
-Substitua `SEU_TOKEN_AQUI` pelo token exibido no terminal.
 
 ---
 
-## Parando a aplicação
+## Deploy / atualizações
 
-Pressione o botão **Stop** (quadrado vermelho) no VS Code ou `Shift+F5`.
+Qualquer push para a branch `main` no GitHub dispara um novo deploy automático no Render.
 
-Isso encerra o Flask. O processo do ngrok pode continuar rodando em background — feche pelo Gerenciador de Tarefas se necessário (processo `ngrok`).
+```bash
+git add .
+git commit -m "sua mensagem"
+git push origin main
+```
 
 ---
 
 ## Perguntas frequentes
 
-**O token muda quando reinicio?**
-Não. O token fica salvo em `.bearer_token` e é reutilizado. Só muda se você deletar esse arquivo.
+**A URL muda quando o serviço reinicia?**
+Não. A URL do Render é permanente. Diferente do ngrok, não precisa atualizar o Pandapé a cada reinício.
 
-**A URL do ngrok muda quando reinicio?**
-Sim, no plano gratuito do ngrok a URL muda a cada reinício. Sempre copie a URL nova do terminal e atualize no Pandapé.
+**O token muda quando o serviço reinicia?**
+Não, desde que `WEBHOOK_BEARER_TOKEN` esteja definido no Render. O valor fica salvo nas variáveis de ambiente do serviço.
 
-**Posso usar um token que eu mesmo escolhi?**
-Sim. Abra o arquivo `.bearer_token`, apague o conteúdo e escreva o token desejado. Salve e pressione Play.
+**O que acontece se o serviço estiver dormindo?**
+A primeira requisição acorda o serviço (leva ~30 segundos). Com o UptimeRobot configurado isso não acontece durante o horário de uso.
 
-**O que é o arquivo `.bearer_token`?**
-É um arquivo de texto simples com uma linha contendo o token. Não deve ser versionado no git (adicione ao `.gitignore` se usar controle de versão).
+**Posso trocar o token?**
+Sim. Render dashboard → Environment → edite `WEBHOOK_BEARER_TOKEN` → salve. O serviço reinicia automaticamente com o novo token. Atualize também no Pandapé.
