@@ -2,10 +2,6 @@ import os
 import json
 import hmac
 import secrets
-import subprocess
-import threading
-import time
-import urllib.request
 from datetime import datetime
 from flask import Flask, request, jsonify
 
@@ -89,97 +85,18 @@ def health():
     return jsonify({"status": "ok"}), 200
 
 
-def fetch_ngrok_url(retries=10, delay=1.5):
-    for _ in range(retries):
-        try:
-            with urllib.request.urlopen("http://localhost:4040/api/tunnels", timeout=2) as resp:
-                data = json.loads(resp.read())
-                for tunnel in data.get("tunnels", []):
-                    if tunnel.get("proto") == "https":
-                        return tunnel["public_url"]
-        except Exception:
-            pass
-        time.sleep(delay)
-    return None
-
-
-def find_ngrok():
-    """Return the ngrok executable path, or None if not found."""
-    import shutil
-
-    # 1. ngrok available directly in PATH
-    found = shutil.which("ngrok")
-    if found:
-        return found
-
-    # 2. Installed via npm (npm root varies per user — use %APPDATA%)
-    appdata = os.environ.get("APPDATA", "")
-    if appdata:
-        for name in ("ngrok.cmd", "ngrok"):
-            candidate = os.path.join(appdata, "npm", name)
-            if os.path.isfile(candidate):
-                return candidate
-
-    # 3. Chocolatey default location
-    choco = r"C:\ProgramData\chocolatey\bin\ngrok.exe"
-    if os.path.isfile(choco):
-        return choco
-
-    # 4. Scoop default location
-    scoop = os.path.join(os.environ.get("USERPROFILE", ""), "scoop", "shims", "ngrok.exe")
-    if os.path.isfile(scoop):
-        return scoop
-
-    return None
-
-
-def start_ngrok():
-    time.sleep(1)
-    ngrok_bin = find_ngrok()
-
-    if ngrok_bin is None:
-        log("WARNING - ngrok not found. Install from https://ngrok.com/download")
-        return
-
-    try:
-        subprocess.Popen(
-            [ngrok_bin, "http", str(PORT)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            shell=False,
-        )
-    except Exception as e:
-        log(f"WARNING - failed to start ngrok: {e}")
-        return
-
-    url = fetch_ngrok_url()
-    print(flush=True)
-    print("=" * 60, flush=True)
-    if url:
-        print("  ngrok tunnel ready!", flush=True)
-        print(flush=True)
-        print("  Paste these in Pandape:", flush=True)
-        print(f"  URL  : {url}/webhook", flush=True)
-        print(f"  TOKEN: {BEARER_TOKEN}", flush=True)
-    else:
-        print("  ngrok URL not found. Check http://localhost:4040", flush=True)
-    print("=" * 60, flush=True)
-    print(flush=True)
-
-
 if __name__ == "__main__":
     token_source = "env var" if os.environ.get("WEBHOOK_BEARER_TOKEN") else TOKEN_FILE
+    public_url = os.environ.get("RENDER_EXTERNAL_URL", f"http://localhost:{PORT}")
 
     print(flush=True)
     print("=" * 60, flush=True)
     print("  Pandape Webhook Receiver", flush=True)
     print(f"  Port        : {PORT}", flush=True)
-    print(f"  Endpoint    : POST /webhook", flush=True)
+    print(f"  Public URL  : {public_url}/webhook", flush=True)
     print(f"  Bearer token: {BEARER_TOKEN}", flush=True)
     print(f"  Token source: {token_source}", flush=True)
     print("=" * 60, flush=True)
     print(flush=True)
-
-    threading.Thread(target=start_ngrok, daemon=True).start()
 
     app.run(host="0.0.0.0", port=PORT, debug=False, use_reloader=False)
